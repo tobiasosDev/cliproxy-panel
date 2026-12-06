@@ -14,6 +14,8 @@ export type QuotaHeaderProps = {
   onToggleEmails: () => void;
   displayMode: QuotaDisplayMode;
   onDisplayModeChange: (mode: QuotaDisplayMode) => void;
+  /** The used/left switch only matters where meters are shown. */
+  showDisplayMode?: boolean;
   onRefreshAll: () => void;
 };
 
@@ -35,6 +37,7 @@ export function QuotaHeader(props: QuotaHeaderProps) {
     onToggleEmails,
     displayMode,
     onDisplayModeChange,
+    showDisplayMode = true,
     onRefreshAll,
   } = props;
   const { t } = useTranslation();
@@ -70,23 +73,25 @@ export function QuotaHeader(props: QuotaHeaderProps) {
         </p>
       </div>
       <div className={styles.actions} data-reveal>
-        <div
-          className={styles.segmented}
-          role="group"
-          aria-label={t('quota_management.display_label')}
-        >
-          {QUOTA_DISPLAY_MODES.map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              className={`${styles.segment} ${mode === displayMode ? styles.segmentActive : ''}`}
-              aria-pressed={mode === displayMode}
-              onClick={() => onDisplayModeChange(mode)}
-            >
-              {t(`quota_management.display_${mode}`)}
-            </button>
-          ))}
-        </div>
+        {showDisplayMode && (
+          <div
+            className={styles.segmented}
+            role="group"
+            aria-label={t('quota_management.display_label')}
+          >
+            {QUOTA_DISPLAY_MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={`${styles.segment} ${mode === displayMode ? styles.segmentActive : ''}`}
+                aria-pressed={mode === displayMode}
+                onClick={() => onDisplayModeChange(mode)}
+              >
+                {t(`quota_management.display_${mode}`)}
+              </button>
+            ))}
+          </div>
+        )}
         <button
           type="button"
           className={styles.secondaryAction}

@@ -1711,7 +1711,21 @@
     "prediction_lasts_unused": "Хватит до сброса · ~{{unused}} не использовано",
     "forecast_rate_source_measured": "измерено за {{covered}}",
     "forecast_legend_measured": "Измерено",
-    "forecast_legend_average": "Среднее с начала окна"
+    "forecast_legend_average": "Среднее с начала окна",
+    "glance_label": "Квоты кратко",
+    "glance_left_now": "Осталось сейчас",
+    "glance_of_capacity": "из {{capacity}}",
+    "glance_silent": "{{providers}}: нет данных о квоте в реальном времени.",
+    "glance_attention": "Требует внимания",
+    "glance_error": "{{message}}",
+    "glance_exhausted": "Лимит исчерпан · вернётся через {{duration}}",
+    "glance_coming_free": "Скоро освободится",
+    "glance_nothing_upcoming": "Ближайших сбросов, возвращающих квоту, нет.",
+    "glance_gain": "+{{gain}}",
+    "glance_all_accounts": "Все аккаунты ({{count}})",
+    "glance_hide_accounts": "Скрыть аккаунты",
+    "glance_all_accounts_hint": "Лимиты, тарифы и ручные сбросы",
+    "glance_accounts_count": "Аккаунтов: {{count}}"
   },
   "plugin_management": {
     "title": "Управление плагинами",

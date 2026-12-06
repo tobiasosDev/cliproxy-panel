@@ -1708,7 +1708,21 @@
     "prediction_lasts_unused": "재설정까지 충분 · 약 {{unused}} 미사용",
     "forecast_rate_source_measured": "{{covered}} 동안 측정",
     "forecast_legend_measured": "측정값",
-    "forecast_legend_average": "창 시작 이후 평균"
+    "forecast_legend_average": "창 시작 이후 평균",
+    "glance_label": "할당량 한눈에 보기",
+    "glance_left_now": "현재 남은 양",
+    "glance_of_capacity": "{{capacity}} 중",
+    "glance_silent": "{{providers}}: 실시간 할당량을 보고하지 않습니다.",
+    "glance_attention": "확인 필요",
+    "glance_error": "{{message}}",
+    "glance_exhausted": "한도 도달 · {{duration}} 후 복구",
+    "glance_coming_free": "곧 복구됨",
+    "glance_nothing_upcoming": "할당량을 돌려주는 예정된 초기화가 없습니다.",
+    "glance_gain": "+{{gain}}",
+    "glance_all_accounts": "전체 계정 {{count}}개",
+    "glance_hide_accounts": "계정 숨기기",
+    "glance_all_accounts_hint": "한도, 요금제, 수동 초기화",
+    "glance_accounts_count": "계정 {{count}}개"
   },
   "plugin_management": {
     "title": "플러그인 관리",

@@ -306,6 +306,9 @@ const THEME_CARDS: Array<{
   },
 ];
 
+/** Viewports where the sidebar starts collapsed to its icon rail. */
+const COMPACT_SIDEBAR_QUERY = '(max-width: 1100px)';
+
 export function MainLayout() {
   const { t } = useTranslation();
   const { showNotification } = useNotificationStore();
@@ -326,7 +329,10 @@ export function MainLayout() {
   const setLanguage = useLanguageStore((state) => state.setLanguage);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Tablets and unfolded foldables start with the icon rail so pages keep their width.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(COMPACT_SIDEBAR_QUERY).matches
+  );
   const [authFilesCount, setAuthFilesCount] = useState<number | null>(null);
   const [railTooltip, setRailTooltip] = useState<{
     targetID: string;

@@ -1664,7 +1664,21 @@
     "search_placeholder": "Tìm theo tên file hoặc email",
     "search_empty_title": "Không có tài khoản phù hợp",
     "search_empty_desc": "Hãy thử tên file hoặc email khác, hoặc xóa tìm kiếm.",
-    "search_clear": "Xóa tìm kiếm"
+    "search_clear": "Xóa tìm kiếm",
+    "glance_label": "Tổng quan hạn mức",
+    "glance_left_now": "Còn lại hiện tại",
+    "glance_of_capacity": "trên {{capacity}}",
+    "glance_silent": "{{providers}}: không báo hạn mức trực tiếp.",
+    "glance_attention": "Cần xử lý",
+    "glance_error": "{{message}}",
+    "glance_exhausted": "Đã chạm giới hạn · trở lại sau {{duration}}",
+    "glance_coming_free": "Sắp được giải phóng",
+    "glance_nothing_upcoming": "Không có lần đặt lại nào sắp trả lại hạn mức.",
+    "glance_gain": "+{{gain}}",
+    "glance_all_accounts": "Tất cả {{count}} tài khoản",
+    "glance_hide_accounts": "Ẩn tài khoản",
+    "glance_all_accounts_hint": "Giới hạn, gói và đặt lại thủ công",
+    "glance_accounts_count": "{{count}} tài khoản"
   },
   "plugin_management": {
     "title": "Quản lý Plugin",
