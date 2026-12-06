@@ -1708,7 +1708,21 @@
     "prediction_lasts_unused": "Lasts until reset · ~{{unused}} unused",
     "forecast_rate_source_measured": "measured over {{covered}}",
     "forecast_legend_measured": "Measured",
-    "forecast_legend_average": "Avg since window start"
+    "forecast_legend_average": "Avg since window start",
+    "glance_label": "Quota at a glance",
+    "glance_left_now": "Left right now",
+    "glance_of_capacity": "of {{capacity}}",
+    "glance_silent": "{{providers}}: no live quota reported.",
+    "glance_attention": "Needs attention",
+    "glance_error": "{{message}}",
+    "glance_exhausted": "Limit hit · back in {{duration}}",
+    "glance_coming_free": "Coming free",
+    "glance_nothing_upcoming": "No resets coming up that give quota back.",
+    "glance_gain": "+{{gain}}",
+    "glance_all_accounts": "All {{count}} accounts",
+    "glance_hide_accounts": "Hide accounts",
+    "glance_all_accounts_hint": "Limits, plans and manual resets",
+    "glance_accounts_count": "{{count}} accounts"
   },
   "plugin_management": {
     "title": "Plugin Management",

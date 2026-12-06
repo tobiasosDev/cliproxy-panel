@@ -549,7 +549,6 @@
     "reset_confirm_button": "確認重置",
     "reset_not_confirmed": "尚未確認額度重置成功，請重新整理額度後再決定是否重試。",
     "reset_cooldown_failed": "額度已重置，但代理冷卻清除失敗。請在原連線的認證檔案頁面使用「清除冷卻」，不要再次消耗重置卡。",
-
     "reset_success": "已重置「{{name}}」的 Codex 配額",
     "reset_failed": "重置「{{name}}」的 Codex 配額失敗：{{message}}",
     "plan_plus": "Plus",
@@ -1735,7 +1734,21 @@
     "prediction_lasts_unused": "可撐到重置 · 約 {{unused}} 未用",
     "forecast_rate_source_measured": "基於 {{covered}} 的實測",
     "forecast_legend_measured": "實測",
-    "forecast_legend_average": "視窗開始以來平均"
+    "forecast_legend_average": "視窗開始以來平均",
+    "glance_label": "額度概覽",
+    "glance_left_now": "目前剩餘",
+    "glance_of_capacity": "共 {{capacity}}",
+    "glance_silent": "{{providers}}：未回報即時額度。",
+    "glance_attention": "需要處理",
+    "glance_error": "{{message}}",
+    "glance_exhausted": "已達上限 · {{duration}} 後恢復",
+    "glance_coming_free": "即將恢復",
+    "glance_nothing_upcoming": "近期沒有會恢復額度的重置。",
+    "glance_gain": "+{{gain}}",
+    "glance_all_accounts": "全部 {{count}} 個帳號",
+    "glance_hide_accounts": "收起帳號",
+    "glance_all_accounts_hint": "限額、方案與手動重置",
+    "glance_accounts_count": "{{count}} 個帳號"
   },
   "plugin_management": {
     "title": "插件管理",
