@@ -76,7 +76,7 @@ function shortMeter(entry: QuotaFileEntry, meters: QuotaMeterReading[], quota: u
 
 function accountOutlook(
   entry: QuotaFileEntry,
-  index: number,
+  number: string,
   quota: unknown,
   snapshotsFor: SnapshotsFor,
   nowMs: number,
@@ -116,7 +116,7 @@ function accountOutlook(
     : undefined;
   return {
     id,
-    number: String(index + 1).padStart(2, '0'),
+    number,
     entry,
     weight: knownWeight,
     weekly,
@@ -196,6 +196,32 @@ function poolForecast(accounts: OutlookAccount[], window: ForecastWindow, nowMs:
   };
 }
 
+/** Accounts share a card per provider; plugin-backed ones per plugin provider. */
+export const providerGroupKey = ({ type, file }: QuotaFileEntry): string =>
+  type === 'plugin' ? JSON.stringify([type, file.quotaPluginId, file.quotaProvider]) : type;
+
+export const providerGroupName = ({ type, file }: QuotaFileEntry): string =>
+  type === 'plugin' ? file.quotaProvider || file.quotaPluginId || type : type;
+
+/**
+ * Two-digit numbers per provider, ordered by credential. Accounts that are off
+ * count too, so switching one on or off never renames another.
+ */
+export function numberAccounts(entries: QuotaFileEntry[]): Map<string, string> {
+  const groups = new Map<string, string[]>();
+  entries.forEach((entry) => {
+    const key = providerGroupKey(entry);
+    groups.set(key, [...(groups.get(key) ?? []), getQuotaCacheKey(entry.file)]);
+  });
+  const numbers = new Map<string, string>();
+  groups.forEach((ids) =>
+    ids
+      .sort((a, b) => a.localeCompare(b))
+      .forEach((id, index) => numbers.set(id, String(index + 1).padStart(2, '0')))
+  );
+  return numbers;
+}
+
 export function buildProviderOutlooks(
   entries: QuotaFileEntry[],
   quotaFor: (entry: QuotaFileEntry) => unknown,
@@ -203,23 +229,27 @@ export function buildProviderOutlooks(
   nowMs: number,
   lookbackMs: number
 ) {
+  const numbers = numberAccounts(entries);
   const groups = new Map<string, QuotaFileEntry[]>();
   for (const entry of entries) {
     if (entry.file.disabled) continue;
-    const key =
-      entry.type === 'plugin'
-        ? JSON.stringify([entry.type, entry.file.quotaPluginId, entry.file.quotaProvider])
-        : entry.type;
+    const key = providerGroupKey(entry);
     const group = groups.get(key) ?? [];
     group.push(entry);
     groups.set(key, group);
   }
   return Array.from(groups, ([key, group]) => {
     group.sort((a, b) => getQuotaCacheKey(a.file).localeCompare(getQuotaCacheKey(b.file)));
-    const accounts = group.map((entry, index) =>
-      accountOutlook(entry, index, quotaFor(entry), snapshotsFor, nowMs, lookbackMs)
+    const accounts = group.map((entry) =>
+      accountOutlook(
+        entry,
+        numbers.get(getQuotaCacheKey(entry.file))!,
+        quotaFor(entry),
+        snapshotsFor,
+        nowMs,
+        lookbackMs
+      )
     );
-    // Assign aliases before sorting so a change in usage never renumbers accounts.
     accounts.sort((a, b) => {
       if (a.priority && b.priority) return compareUrgency(a.priority, b.priority);
       if (a.priority || b.priority) return a.priority ? -1 : 1;
@@ -227,11 +257,10 @@ export function buildProviderOutlooks(
     });
     const recommended = accounts[0].priority ? accounts[0] : null;
     const window: ForecastWindow = accounts.some((a) => a.weekly) ? 'weekly' : 'session';
-    const { type, file } = group[0];
     return {
       key,
-      type,
-      name: type === 'plugin' ? file.quotaProvider || file.quotaPluginId || type : type,
+      type: group[0].type,
+      name: providerGroupName(group[0]),
       accounts,
       recommended,
       window,

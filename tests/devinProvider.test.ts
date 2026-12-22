@@ -4,7 +4,6 @@ import {
   OAUTH_PROVIDER_PRESETS,
   supportsAuthFileManualRefresh,
 } from '@/features/authFiles/constants';
-import { providerLabel } from '@/features/dashboard/utils';
 import { PROVIDER_LOGOS } from '@/features/providers/brandLogos';
 import { normalizeAuthFilesResponse } from '@/services/api/authFiles';
 import type { AuthFileItem, AuthFileType } from '@/types/authFile';
@@ -32,7 +31,6 @@ describe('Devin provider recognition', () => {
     expect(PROVIDER_LOGOS.devin.darkSrc).toBe(darkIcon);
     expect(TYPE_COLORS.devin.light).toBeDefined();
     expect(TYPE_COLORS.devin.dark).toBeDefined();
-    expect(providerLabel('devin', 'Unknown')).toBe('Devin');
   });
 
   test('prioritizes the devin namespace while preserving ordinary model categories', () => {

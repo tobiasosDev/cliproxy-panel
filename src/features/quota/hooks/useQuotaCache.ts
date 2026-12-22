@@ -40,6 +40,11 @@ const persistedAt = new Map<string, number>();
 export const quotaObservedAt = (state: QuotaCardState | undefined): number | null =>
   (state && observedAtByState.get(state)) ?? null;
 
+/** Stamp a live result when it arrives; no page may be open to see it by then. */
+export const markQuotaObserved = (state: QuotaCardState, ms = Date.now()) => {
+  if (!observedAtByState.has(state)) observedAtByState.set(state, ms);
+};
+
 const observationTime = (state: QuotaCardState) => {
   const known = observedAtByState.get(state);
   if (known) return known;
@@ -168,13 +173,15 @@ export function useQuotaCache(
 
     entries.forEach((entry) => {
       const state = quotaFor(entry);
-      if (!state || state.status !== 'success' || processedStates.has(state)) return;
-      processedStates.add(state);
-
+      if (!state || state.status !== 'success') return;
       const credentialId = getQuotaCacheKey(entry.file);
       const ts = observationTime(state);
-      const persistKey = `${connection}|${credentialId}`;
       seen[credentialId] = ts;
+      // Another page may have stored this reading already.
+      if (processedStates.has(state)) return;
+      processedStates.add(state);
+
+      const persistKey = `${connection}|${credentialId}`;
       // Older or same reading, or the background enrichment of a read just
       // stored (a second state object seconds later): nothing new to record.
       if (ts <= (persistedAt.get(persistKey) ?? 0) + DUPLICATE_WINDOW_MS) return;
@@ -196,7 +203,11 @@ export function useQuotaCache(
     });
 
     if (Object.keys(seen).length === 0) return;
-    setLastSeen((current) => ({ ...current, ...seen }));
+    setLastSeen((current) =>
+      Object.entries(seen).every(([id, ts]) => current[id] === ts)
+        ? current
+        : { ...current, ...seen }
+    );
     if (records.length === 0) return;
     void Promise.all([saveLatestQuota(records), recordQuotaSnapshots(snapshots)]).then(() =>
       setRevision((value) => value + 1)

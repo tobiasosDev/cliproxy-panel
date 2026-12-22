@@ -27,7 +27,7 @@
   }
 
   &.btn-secondary {
-    background-color: var(--bg-tertiary);
+    background-color: var(--bg-primary);
     border-color: var(--border-color);
     color: var(--text-primary);
 
@@ -70,17 +70,6 @@
   &:disabled {
     opacity: 0.6;
     cursor: not-allowed;
-  }
-}
-
-[data-theme='dark'] {
-  .btn {
-    color: #fff;
-  }
-
-  .btn.btn-secondary,
-  .btn.btn-ghost {
-    color: #fff;
   }
 }
 
@@ -171,13 +160,13 @@ textarea {
   }
 
   &.warning {
-    color: $warning-color;
+    color: var(--warning-color);
     border-color: rgba($warning-color, 0.35);
     background: rgba($warning-color, 0.08);
   }
 
   &.error {
-    color: $error-color;
+    color: var(--error-color);
     border-color: rgba($error-color, 0.35);
     background: rgba($error-color, 0.08);
   }
@@ -541,7 +530,7 @@ textarea {
   border: 1px solid rgba($error-color, 0.4);
   border-radius: $radius-md;
   padding: $spacing-sm $spacing-md;
-  color: $error-color;
+  color: var(--error-color);
 }
 
 .stack {

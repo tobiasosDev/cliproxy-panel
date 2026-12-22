@@ -80,8 +80,7 @@
   }
 }
 .head,
-.brand,
-.detailsHead {
+.brand {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -246,30 +245,7 @@
 }
 
 .details {
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--bg-secondary);
   margin-block: 4px 8px;
-  small {
-    margin-top: 4px;
-  }
-}
-.detailsHead {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  > span {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-}
-.limits {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-  gap: 12px;
-  &:not(:empty) {
-    margin-top: 12px;
-  }
 }
 
 .silent {
