@@ -1,18 +1,10 @@
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
 import { IconChevronDown, IconRefreshCw } from '@/components/ui/icons';
 import { getTypeLabel } from '@/features/authFiles/constants';
 import type { ResolvedTheme } from '@/types';
 import { getQuotaDisplayName } from '@/utils/quota/identity';
-import {
-  formatCompactDuration,
-  formatDateTime,
-  formatPercent,
-  formatRate,
-  resolveLocale,
-  stripCredentialExtension,
-} from '../display';
+import { formatPercent, resolveLocale, stripCredentialExtension } from '../display';
 import {
   balanceVerdict,
   compareProviders,
@@ -21,14 +13,13 @@ import {
   type BalanceVerdict,
   type ProviderBalance,
 } from '../forecast/balance';
-import { buildProviderOutlooks, type OutlookWindow } from '../forecast/providerOutlook';
+import { buildProviderOutlooks } from '../forecast/providerOutlook';
 import type { SnapshotsFor } from '../hooks/useQuotaHistory';
 import type { QuotaFileEntry } from '../logic';
-import { meterLabel } from '../forecast/quotaMeters';
 import { accountSubscription } from '../planLabels';
 import type { QuotaCardState } from '../providers';
 import { usePrivacyRevealed } from '../privacy';
-import { PrivateValue } from './PrivateValue';
+import { AccountDetails } from './AccountDetails';
 import { ProviderIcon } from './ProviderIcon';
 import styles from './ProviderOverview.module.scss';
 
@@ -93,55 +84,6 @@ function outcomeText(b: AccountBalance, t: ReturnType<typeof useTranslation>['t'
   }
 }
 
-function WindowDetails({
-  value,
-  label,
-  nowMs,
-  ready,
-}: {
-  value: OutlookWindow;
-  label: string;
-  nowMs: number;
-  ready: boolean;
-}) {
-  const { t, i18n } = useTranslation();
-  const { reading, burn, target } = value;
-  const time = reading.resetAtMs ? formatDateTime(reading.resetAtMs, i18n.language) : null;
-  return (
-    <div>
-      <b>
-        {label} · {formatPercent(reading.remaining)}
-      </b>
-      {time && (
-        <small>
-          {t('quota_management.pace_label_next_reset')} · {time}
-        </small>
-      )}
-      {burn.runsOutAtMs ? (
-        <small>
-          {t('quota_management.prediction_runs_out', {
-            duration: formatCompactDuration(burn.runsOutAtMs - nowMs),
-            time: formatDateTime(burn.runsOutAtMs, i18n.language),
-          })}
-        </small>
-      ) : (
-        burn.unusedAtReset !== null &&
-        burn.unusedAtReset > 0 && (
-          <small>
-            {t('quota_management.pool_leftover', { unused: formatPercent(burn.unusedAtReset) })}
-          </small>
-        )
-      )}
-      {ready && target !== null && time && (
-        <small>
-          {t('quota_management.pool_goal')} ·{' '}
-          {t('quota_management.pool_hour', { rate: formatRate(target) })}
-        </small>
-      )}
-    </div>
-  );
-}
-
 interface AccountProps extends Pick<OverviewProps, 'onRefresh' | 'canRefresh'> {
   balance: AccountBalance;
   name: string;
@@ -151,11 +93,11 @@ interface AccountProps extends Pick<OverviewProps, 'onRefresh' | 'canRefresh'> {
 }
 
 function AccountRow({ balance, name, quota, nowMs, time, onRefresh, canRefresh }: AccountProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const revealed = usePrivacyRevealed();
   const [open, setOpen] = useState(false);
   const a = balance.account;
-  const { plan, endsAt } = accountSubscription(t, a.entry, quota);
+  const { plan } = accountSubscription(t, a.entry, quota);
   const identity = stripCredentialExtension(getQuotaDisplayName(a.entry.file));
   const alias = name + ' ' + a.number;
   const shown = revealed ? identity : alias;
@@ -193,55 +135,14 @@ function AccountRow({ balance, name, quota, nowMs, time, onRefresh, canRefresh }
       </button>
       {open && (
         <div className={styles.details}>
-          <div className={styles.detailsHead}>
-            <b>{alias}</b>
-            <PrivateValue value={identity} />
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={!canRefresh || quota?.status === 'loading'}
-              onClick={() => onRefresh(a.entry)}
-            >
-              {t('auth_files.quota_refresh_single')}
-            </Button>
-          </div>
-          {endsAt !== null && (
-            <small>
-              {t(a.entry.type === 'devin' ? 'devin_quota.plan_end' : 'codex_quota.expires_label')} ·{' '}
-              {formatDateTime(endsAt, i18n.language)}
-            </small>
-          )}
-          <div className={styles.limits}>
-            {a.other.map((m) => (
-              <div key={m.id}>
-                <b>
-                  {meterLabel(t, m)} · {formatPercent(m.remaining)}
-                </b>
-                {m.resetAtMs && (
-                  <small>
-                    {t('quota_management.pace_label_next_reset')} ·{' '}
-                    {formatDateTime(m.resetAtMs, i18n.language)}
-                  </small>
-                )}
-              </div>
-            ))}
-            {a.session && (
-              <WindowDetails
-                value={a.session}
-                label={t('quota_management.pool_short')}
-                nowMs={nowMs}
-                ready={a.ready}
-              />
-            )}
-            {a.weekly && (
-              <WindowDetails
-                value={a.weekly}
-                label={t('quota_management.pool_weekly')}
-                nowMs={nowMs}
-                ready={a.ready}
-              />
-            )}
-          </div>
+          <AccountDetails
+            account={a}
+            alias={alias}
+            quota={quota}
+            nowMs={nowMs}
+            canRefresh={canRefresh}
+            onRefresh={onRefresh}
+          />
         </div>
       )}
     </div>

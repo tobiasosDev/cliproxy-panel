@@ -65,6 +65,15 @@ export function classifyQuotaFiles(files: AuthFileItem[]): QuotaFileEntry[] {
   return QUOTA_TAB_ORDER.flatMap((type) => groups.get(type) ?? []);
 }
 
+/** Accounts that are switched off, typed by the provider they would belong to. */
+export function classifyDisabledFiles(files: AuthFileItem[]): QuotaFileEntry[] {
+  return files.flatMap((file) => {
+    if (!file.disabled) return [];
+    const type = resolveQuotaProviderType({ ...file, disabled: false });
+    return type ? [{ file, type }] : [];
+  });
+}
+
 export function filterEntriesByTab(entries: QuotaFileEntry[], tab: QuotaTabId): QuotaFileEntry[] {
   if (tab === 'all') return entries;
   return entries.filter((entry) => entry.type === tab);

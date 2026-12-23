@@ -21,10 +21,14 @@ import { getQuotaCacheKey } from '@/utils/quota/identity';
 import type { QuotaFileEntry } from '../logic';
 import { QUOTA_ADAPTERS, getQuotaSetter, type QuotaCardState } from '../providers';
 import { enrichQuotaInBackground } from '../quotaEnrichment';
+import { markQuotaObserved } from './useQuotaCache';
 import type { QuotaProviderType } from '../providers/types';
 
 // The overview can contain hundreds of rows. Publish each group of reads as it completes.
 const PER_PROVIDER_BATCH = 6;
+
+/** Reads under way in any page: moving between pages must not start them twice. */
+const inFlight = new Set<string>();
 
 interface BatchFetchResult {
   name: string;
@@ -47,16 +51,20 @@ export function useQuotaBatchLoader() {
       options: { keepExisting?: boolean } = {}
     ): Promise<boolean> => {
       if (loadingRef.current) return false;
-      if (targets.length === 0) return false;
+      const cacheGeneration = captureQuotaCacheGeneration();
+      const flightKey = ({ type, file }: QuotaFileEntry) =>
+        [cacheGeneration.cacheGeneration, type, getQuotaCacheKey(file)].join('|');
+      const pending = targets.filter((entry) => !inFlight.has(flightKey(entry)));
+      if (pending.length === 0) return false;
       const keepExisting = options.keepExisting === true;
       loadingRef.current = true;
       const requestId = ++requestIdRef.current;
-      const cacheGeneration = captureQuotaCacheGeneration();
       setBatchLoading(true);
+      pending.forEach((entry) => inFlight.add(flightKey(entry)));
 
       try {
         const groups = new Map<QuotaProviderType, QuotaFileEntry[]>();
-        targets.forEach((entry) => {
+        pending.forEach((entry) => {
           const group = groups.get(entry.type) ?? [];
           group.push(entry);
           groups.set(entry.type, group);
@@ -104,6 +112,7 @@ export function useQuotaBatchLoader() {
 
               if (requestId !== requestIdRef.current) return;
 
+              batch.forEach((entry) => inFlight.delete(flightKey(entry)));
               const committedStates = new Map<string, QuotaCardState>();
               setQuota((prev) => {
                 const nextState = { ...prev };
@@ -125,6 +134,7 @@ export function useQuotaBatchLoader() {
                               result.error || t('common.unknown_error'),
                               result.errorStatus
                             );
+                      markQuotaObserved(nextState[result.cacheKey]);
                       committedStates.set(result.cacheKey, nextState[result.cacheKey]);
                     },
                     result.name
@@ -143,6 +153,7 @@ export function useQuotaBatchLoader() {
         );
         return true;
       } finally {
+        pending.forEach((entry) => inFlight.delete(flightKey(entry)));
         if (requestId === requestIdRef.current) {
           setBatchLoading(false);
           loadingRef.current = false;

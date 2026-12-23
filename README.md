@@ -19,15 +19,16 @@ burn-rate predictions and privacy blur. Ships as a single HTML file.
 
 ## What it adds
 
-This is a fork of the official [CLI Proxy API Management Center](https://github.com/router-for-me/Cli-Proxy-API-Management-Center). Everything from upstream is still here. On top of it, the Quota page is rebuilt around one question: **at my current pace, when do I run out?**
+This is a fork of the official [CLI Proxy API Management Center](https://github.com/router-for-me/Cli-Proxy-API-Management-Center). Everything from upstream is still here. On top of it, the dashboard and the Quota page are rebuilt around one question: **at my current pace, when do I run out?**
 
+- **One start page.** A card per provider with every account: how much of the week is left, when it resets, and one word on what to do (use more, enough, go easy). Everything else sits behind three menu entries.
 - **Forecast per provider.** Remaining quota summed across all accounts of a provider (for example `279% / 600%` for six Claude accounts), with a projection that refills at every account's reset.
 - **5-hour and 7-day views.** Switch between windows. The panel picks the one closer to running out.
 - **Burn rate that works from the first load.** Measured from recorded readings when there is enough history, otherwise estimated from each window's own usage since it opened.
 - **Plain-language outlook.** "First account runs out in 2d 1h (Sun, Oct 25, 7:51 PM)" or "Lasts until reset · ~46% unused", per provider and per account.
 - **Accounts that are out.** Flagged with when they come back ("out now · back in 2d 1h"), and their pace still counts.
 - **Drain rate chart.** Measured rate where history exists, with the window average as a dotted reference line.
-- **No extra provider calls.** Reads the passive quota snapshot CLIProxyAPI already keeps from real traffic, polled every 2 minutes while the page is open.
+- **Few provider calls.** Polls the passive quota snapshot CLIProxyAPI already keeps from real traffic every 2 minutes. Accounts are read live when you open the page and every 30 minutes while it stays visible.
 - **Cached on load.** Last known values show immediately, then refresh in the background.
 - **Privacy blur.** Emails and account names are blurred by default. Click one to reveal it, or use "Show emails".
 - **Ledger view.** One compact row per account, next to the original card grid.

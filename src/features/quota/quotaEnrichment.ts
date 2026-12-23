@@ -6,6 +6,7 @@ import {
   useQuotaStore,
 } from '@/stores/useQuotaStore';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
+import { markQuotaObserved, quotaObservedAt } from './hooks/useQuotaCache';
 import type { QuotaAdapter, QuotaCardState, QuotaMapUpdater } from './providers';
 
 /** Optional metadata must neither delay quota rendering nor replace a newer result. */
@@ -29,7 +30,9 @@ export async function enrichQuotaInBackground(
       const setQuota = useQuotaStore.getState()[adapter.storeSetter] as QuotaMapUpdater;
       setQuota((prev) => {
         if (prev[cacheKey] !== expectedState) return prev;
-        return { ...prev, [cacheKey]: adapter.buildSuccessState(enriched) };
+        const state = adapter.buildSuccessState(enriched);
+        markQuotaObserved(state, quotaObservedAt(expectedState) ?? undefined);
+        return { ...prev, [cacheKey]: state };
       });
     });
   } catch {

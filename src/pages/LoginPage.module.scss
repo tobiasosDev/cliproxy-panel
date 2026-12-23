@@ -220,7 +220,7 @@
   border: 1px solid rgba($error-color, 0.4);
   border-radius: $radius-md;
   padding: $spacing-sm $spacing-md;
-  color: $error-color;
+  color: var(--error-color);
   font-size: 14px;
 }
 

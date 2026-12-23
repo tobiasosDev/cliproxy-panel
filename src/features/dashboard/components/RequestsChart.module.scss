@@ -1,0 +1,63 @@
+.card {
+  padding: 16px 18px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-primary);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin-bottom: 16px;
+}
+
+.title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.summary {
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bars {
+  display: flex;
+  gap: 7px;
+  height: 110px;
+
+  @media (max-width: $breakpoint-mobile) {
+    gap: 4px;
+  }
+}
+
+.bucket {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+
+  i {
+    width: 100%;
+    border-radius: 3px 3px 0 0;
+    background: var(--quota-rest);
+    transition: background-color var(--dur-hover) var(--ease-out-strong);
+  }
+
+  &:hover i {
+    background: var(--text-secondary);
+  }
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}

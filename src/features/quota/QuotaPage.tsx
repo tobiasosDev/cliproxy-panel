@@ -10,7 +10,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { authFilesApi } from '@/services/api';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconChevronDown, IconSearch, IconX } from '@/components/ui/icons';
@@ -20,8 +19,8 @@ import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNow } from '@/hooks/useNow';
 import { useRevealGroup } from '@/hooks/motion';
-import { useAuthStore, useQuotaStore, useThemeStore } from '@/stores';
-import type { AuthFileItem, ResolvedTheme } from '@/types';
+import { useThemeStore } from '@/stores';
+import type { ResolvedTheme } from '@/types';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import { ProviderTabs } from '@/features/authFiles/components/ProviderTabs';
 import { QuotaHeader } from './components/QuotaHeader';
@@ -37,7 +36,6 @@ import {
   QUOTA_PAGE_SIZE,
   QUOTA_SORT_MODES,
   QUOTA_TAB_ORDER,
-  QUOTA_STALE_MS,
   QUOTA_VIEW_MODES,
   type QuotaSortMode,
   type QuotaTabId,
@@ -45,8 +43,6 @@ import {
 } from './constants';
 import {
   buildTabCounts,
-  canRefreshQuotaAfterList,
-  classifyQuotaFiles,
   filterEntriesByTab,
   filterEntriesBySearch,
   paginate,
@@ -54,17 +50,15 @@ import {
   type QuotaFileEntry,
 } from './logic';
 import { nextRecoveryMs } from './resetSchedule';
-import { QUOTA_ADAPTERS, getQuotaSetter, type QuotaCardState } from './providers';
+import { QUOTA_ADAPTERS } from './providers';
 import type { QuotaProviderType } from './providers/types';
 import { useDevinQuotaAutoLoad } from './providers/devin/useDevinQuotaAutoLoad';
 import { useQuotaActions } from './hooks/useQuotaActions';
-import { useQuotaBatchLoader } from './hooks/useQuotaBatchLoader';
+import { useQuotaAccounts } from './hooks/useQuotaAccounts';
 import { stripCredentialExtension } from './display';
 import { PrivacyContext } from './privacy';
 import { MeterDisplayContext } from './meterDisplay';
-import { quotaObservedAt, useQuotaCache } from './hooks/useQuotaCache';
-import { useQuotaHistory } from './hooks/useQuotaHistory';
-import { DAY_MS, HOUR_MS } from '@/utils/time/durations';
+import { HOUR_MS } from '@/utils/time/durations';
 import {
   readQuotaPreferences,
   readQuotaUiState,
@@ -75,10 +69,6 @@ import {
 import styles from './QuotaPage.module.scss';
 
 const SKELETON_CARD_COUNT = 6;
-/** Background re-read of the credential list (passive quota snapshots). */
-const FILES_POLL_MS = 2 * 60_000;
-/** Slower re-read while the tab is in the background (browsers throttle timers anyway). */
-const FILES_POLL_HIDDEN_MS = 5 * 60_000;
 /** Chart heights: one provider gets room; All stacks several compact ones. */
 const PROVIDER_TAB_CHART_HEIGHT = 160;
 const ALL_TAB_CHART_HEIGHT = 112;
@@ -87,13 +77,8 @@ const COMPACT_QUERY = '(max-width: 1023px)';
 
 export function QuotaPage() {
   const { t } = useTranslation();
-  const connectionStatus = useAuthStore((state) => state.connectionStatus);
-  const connection = useAuthStore((state) => state.apiBase);
   const resolvedTheme: ResolvedTheme = useThemeStore((state) => state.resolvedTheme);
 
-  const [files, setFiles] = useState<AuthFileItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [tab, setTab] = useState<QuotaTabId>(() => readQuotaUiState()?.tab ?? 'all');
   const [sortMode, setSortMode] = useState<QuotaSortMode>(
     () => readQuotaUiState()?.sortMode ?? 'default'
@@ -126,143 +111,34 @@ export function QuotaPage() {
     };
   }, []);
 
-  const disableControls = connectionStatus !== 'connected';
-
   // The same provider overview leads into the detailed account tools on every screen.
   const compact = useMediaQuery(COMPACT_QUERY);
   const [accountsOpen, setAccountsOpen] = useState(false);
 
-  /* ---------- 文件列表 ---------- */
-
-  const sessionGeneration = useQuotaStore((state) => state.cacheGeneration);
-  const [filesGeneration, setFilesGeneration] = useState<number | null>(null);
-  const listRequestRef = useRef(0);
-  const loadFiles = useCallback(async () => {
-    const requestId = ++listRequestRef.current;
-    if (connectionStatus !== 'connected') {
-      setFiles([]);
-      setFilesGeneration(null);
-      setLoading(false);
-      return;
-    }
-    const isCurrent = () =>
-      requestId === listRequestRef.current &&
-      sessionGeneration === useQuotaStore.getState().cacheGeneration;
-    setLoading(true);
-    setError('');
-    try {
-      const data = await authFilesApi.list();
-      if (!isCurrent()) return;
-      setFiles(data?.files || []);
-      setFilesGeneration(sessionGeneration);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      const message = err instanceof Error ? err.message : t('notification.refresh_failed');
-      setError(message);
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
-  }, [connectionStatus, sessionGeneration, t]);
+  const {
+    disableControls,
+    sessionGeneration,
+    entries,
+    allEntries,
+    providersWithCredentials,
+    loading,
+    error,
+    filesReady,
+    loadFiles,
+    quotaByType,
+    getQuota,
+    clockNow,
+    lastSeen,
+    hydrated,
+    historyFor,
+    snapshotsFor,
+    historyLoaded,
+    batchLoading,
+    loadQuota,
+    refreshAll,
+  } = useQuotaAccounts(preferences.forecastLookbackHours);
 
   useHeaderRefresh(loadFiles);
-
-  /* ---------- 后台轮询凭证列表 ----------
-   * Re-read the credential list every FILES_POLL_MS while the page is
-   * visible, and every FILES_POLL_HIDDEN_MS while the tab is in the
-   * background (the user is typically working in a terminal then, which is
-   * exactly the usage worth recording). The list carries the server's passive
-   * quota snapshot, so no upstream provider is called. An explicit load in
-   * flight or started meanwhile always wins. */
-
-  const loadingRef = useRef(loading);
-  useEffect(() => {
-    loadingRef.current = loading;
-  }, [loading]);
-  const lastPollRef = useRef(0);
-  const pollFiles = useCallback(async () => {
-    if (connectionStatus !== 'connected' || loadingRef.current) return;
-    const requestId = listRequestRef.current;
-    lastPollRef.current = Date.now();
-    try {
-      const data = await authFilesApi.list();
-      if (
-        requestId !== listRequestRef.current ||
-        sessionGeneration !== useQuotaStore.getState().cacheGeneration
-      ) {
-        return;
-      }
-      setFiles(data?.files || []);
-    } catch {
-      // Quiet by design: the next poll or an explicit refresh reports errors.
-    }
-  }, [connectionStatus, sessionGeneration]);
-
-  useEffect(() => {
-    if (connectionStatus !== 'connected') return;
-    const pollIfDue = () => {
-      const interval =
-        document.visibilityState === 'visible' ? FILES_POLL_MS : FILES_POLL_HIDDEN_MS;
-      if (Date.now() - lastPollRef.current >= interval - 5_000) void pollFiles();
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') pollIfDue();
-    };
-    const timer = window.setInterval(pollIfDue, FILES_POLL_MS);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [connectionStatus, pollFiles]);
-
-  useEffect(() => {
-    void loadFiles();
-    return () => {
-      listRequestRef.current += 1;
-    };
-  }, [loadFiles]);
-
-  /* ---------- 额度缓存 ----------
-   * 排在归类/排序之前：「最快恢复优先」要读它算排序键。 */
-
-  const antigravityQuota = useQuotaStore((state) => state.antigravityQuota);
-  const claudeQuota = useQuotaStore((state) => state.claudeQuota);
-  const codexQuota = useQuotaStore((state) => state.codexQuota);
-  const devinQuota = useQuotaStore((state) => state.devinQuota);
-  const kimiQuota = useQuotaStore((state) => state.kimiQuota);
-  const metaQuota = useQuotaStore((state) => state.metaQuota);
-  const pluginQuota = useQuotaStore((state) => state.pluginQuota);
-  const xaiQuota = useQuotaStore((state) => state.xaiQuota);
-
-  const quotaByType = useMemo<Record<QuotaProviderType, Record<string, QuotaCardState>>>(
-    () =>
-      ({
-        antigravity: antigravityQuota,
-        claude: claudeQuota,
-        codex: codexQuota,
-        devin: devinQuota,
-        kimi: kimiQuota,
-        meta: metaQuota,
-        plugin: pluginQuota,
-        xai: xaiQuota,
-      }) as unknown as Record<QuotaProviderType, Record<string, QuotaCardState>>,
-    [
-      antigravityQuota,
-      claudeQuota,
-      codexQuota,
-      devinQuota,
-      kimiQuota,
-      metaQuota,
-      pluginQuota,
-      xaiQuota,
-    ]
-  );
-
-  const getQuota = useCallback(
-    (entry: QuotaFileEntry): QuotaCardState | undefined =>
-      quotaByType[entry.type][getQuotaCacheKey(entry.file)],
-    [quotaByType]
-  );
 
   /* ---------- 归类 / 过滤 / 排序 / 分页 ---------- */
 
@@ -271,17 +147,15 @@ export function QuotaPage() {
   const tick = useNow(sortMode !== 'default');
   const sortNow = sortMode === 'default' ? 0 : tick;
 
-  const entries = useMemo(() => classifyQuotaFiles(files), [files]);
   const tabCounts = useMemo(() => buildTabCounts(entries), [entries]);
 
   // With no credentials there is nothing to summarise: show the empty state.
-  const noCredentials = !loading && filesGeneration === sessionGeneration && entries.length === 0;
+  const noCredentials = !loading && filesReady && entries.length === 0;
   const showGlance = !noCredentials;
   const showAccounts = !showGlance || accountsOpen;
 
   // Tabs for providers with credentials only. Until this session's list has
   // loaded, show the providers seen last time so tabs don't flicker in.
-  const filesReady = filesGeneration === sessionGeneration;
   const tabIds = useMemo(
     () => [
       'all',
@@ -317,10 +191,6 @@ export function QuotaPage() {
 
   // Remember which providers have credentials; leave a tab that no longer
   // has any (deleted last account, or a stale saved tab after a reload).
-  const providersWithCredentials = useMemo(
-    () => QUOTA_TAB_ORDER.filter((type) => (tabCounts[type] ?? 0) > 0),
-    [tabCounts]
-  );
   useEffect(() => {
     if (!filesReady || loading || error) return;
     if (providersWithCredentials.join() !== preferences.knownProviders.join()) {
@@ -370,38 +240,6 @@ export function QuotaPage() {
     [t]
   );
 
-  /* ---------- 缓存、历史与预测 ----------
-   * Rows hydrate from the server's passive snapshot or the panel's own cache
-   * before any live read; the panel records its own history (the backend
-   * keeps none). */
-
-  const clockNow = useNow();
-  const {
-    lastSeen,
-    revision: historyRevision,
-    hydrated,
-  } = useQuotaCache(entries, getQuota, connection);
-  const [seedRevision, setSeedRevision] = useState(0);
-  useEffect(() => {
-    if (!import.meta.env.DEV || import.meta.env.VITE_QUOTA_MOCK !== '1' || !connection) return;
-    void import('./dev/seedHistory')
-      .then(({ seedMockHistory }) => seedMockHistory(connection))
-      .then(() => setSeedRevision((value) => value + 1));
-  }, [connection]);
-
-  // Recorded history for every provider with credentials, shared by the
-  // forecast panels, ledger rows and cards (one rate rule everywhere).
-  const {
-    historyFor,
-    snapshotsFor,
-    loaded: historyLoaded,
-  } = useQuotaHistory(
-    connection,
-    providersWithCredentials,
-    clockNow - Math.max(7 * DAY_MS, preferences.forecastLookbackHours * HOUR_MS),
-    historyRevision + seedRevision
-  );
-
   // One forecast per provider: the selected tab, or every provider with
   // credentials on All. Providers are never summed together.
   const forecastGroups = useMemo(
@@ -441,116 +279,20 @@ export function QuotaPage() {
     return { loadedCount: loaded, attentionCount: attention };
   }, [entries, quotaByType]);
 
-  // 剪枝：文件列表落定后，各 provider 缓存只保留仍存在的凭证
-  useEffect(() => {
-    if (loading || error || filesGeneration !== sessionGeneration) return;
-    const survivorsByType = new Map<QuotaProviderType, Set<string>>(
-      QUOTA_TAB_ORDER.map((type) => [type, new Set<string>()])
-    );
-    entries.forEach((entry) => survivorsByType.get(entry.type)?.add(getQuotaCacheKey(entry.file)));
-
-    QUOTA_TAB_ORDER.forEach((type) => {
-      const survivors = survivorsByType.get(type) ?? new Set<string>();
-      const setQuota = getQuotaSetter(QUOTA_ADAPTERS[type]);
-      setQuota((prev) => {
-        const staleKeys = Object.keys(prev).filter((name) => !survivors.has(name));
-        if (staleKeys.length === 0) return prev;
-        const next = { ...prev };
-        staleKeys.forEach((name) => delete next[name]);
-        return next;
-      });
-    });
-  }, [entries, error, filesGeneration, loading, sessionGeneration]);
-
   /* ---------- 加载与操作 ---------- */
 
-  const { batchLoading, loadQuota } = useQuotaBatchLoader();
   const { resettingQuotaName, refreshQuota, resetQuota } = useQuotaActions(
     disableControls,
     preferences.showEmails
   );
 
-  const pendingRefreshRef = useRef<number | null>(null);
-  const prevLoadingRef = useRef(loading);
-
-  // 刷新全部：先重取文件列表，待其落定（loading 下降沿）再批量拉当前页额度
-  const handleRefreshAll = useCallback(() => {
-    if (disableControls) return;
-    pendingRefreshRef.current = sessionGeneration;
-    void loadFiles();
-  }, [disableControls, loadFiles, sessionGeneration]);
-
-  useEffect(() => {
-    const wasLoading = prevLoadingRef.current;
-    prevLoadingRef.current = loading;
-
-    const requestedSession = pendingRefreshRef.current;
-    if (requestedSession === null) return;
-    if (requestedSession !== sessionGeneration) {
-      pendingRefreshRef.current = null;
-      return;
-    }
-    if (loading || !wasLoading) return;
-
-    pendingRefreshRef.current = null;
-    if (
-      canRefreshQuotaAfterList(
-        requestedSession,
-        sessionGeneration,
-        filesGeneration,
-        Boolean(error),
-        disableControls
-      )
-    ) {
-      void loadQuota(entries, { keepExisting: true });
-    }
-  }, [disableControls, error, filesGeneration, loading, loadQuota, entries, sessionGeneration]);
-
-  // Page entry: once per session, refresh in the background all accounts with data
-  // missing or older than QUOTA_STALE_MS. Cached rows stay on screen
-  // and update in place. Retried if another batch (Devin auto-load) holds the
-  // loader.
-  const autoRefreshedRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!hydrated || loading || batchLoading || Boolean(error) || disableControls) return;
-    if (filesGeneration !== sessionGeneration || autoRefreshedRef.current === sessionGeneration) {
-      return;
-    }
-    autoRefreshedRef.current = sessionGeneration;
-    const now = Date.now();
-    const stale = entries.filter((entry) => {
-      const quota = getQuota(entry);
-      if (quota?.status === 'loading') return false;
-      const observedAt = quotaObservedAt(quota);
-      return observedAt === null || now - observedAt > QUOTA_STALE_MS;
-    });
-    void loadQuota(stale, { keepExisting: true }).then((started) => {
-      if (!started && stale.length > 0) autoRefreshedRef.current = null;
-    });
-  }, [
-    batchLoading,
-    disableControls,
-    error,
-    filesGeneration,
-    getQuota,
-    hydrated,
-    loadQuota,
-    loading,
-    entries,
-    sessionGeneration,
-  ]);
-
   useDevinQuotaAutoLoad(
     pageItems,
-    disableControls ||
-      loading ||
-      batchLoading ||
-      Boolean(error) ||
-      filesGeneration !== sessionGeneration,
+    disableControls || loading || batchLoading || Boolean(error) || !filesReady,
     loadQuota
   );
 
-  const canUseActions = !disableControls && !loading && filesGeneration === sessionGeneration;
+  const canUseActions = !disableControls && !loading && filesReady;
 
   const glance = useMemo(
     () => (compact && accountsOpen ? buildQuotaGlance(entries, getQuota, clockNow) : null),
@@ -598,7 +340,7 @@ export function QuotaPage() {
             displayMode={preferences.displayMode}
             onDisplayModeChange={(displayMode) => updatePreferences({ displayMode })}
             showDisplayMode={showAccounts}
-            onRefreshAll={handleRefreshAll}
+            onRefreshAll={refreshAll}
           />
 
           <section className={styles.workbench}>
@@ -618,7 +360,7 @@ export function QuotaPage() {
                       onRefresh={(entry) =>
                         void refreshQuota(entry.file, QUOTA_ADAPTERS[entry.type])
                       }
-                      entries={entries}
+                      entries={allEntries}
                       quotaFor={getQuota}
                       nowMs={clockNow}
                       resolvedTheme={resolvedTheme}

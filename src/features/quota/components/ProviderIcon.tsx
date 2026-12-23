@@ -17,18 +17,27 @@ export interface ProviderIconProps {
   provider: string;
   resolvedTheme: ResolvedTheme;
   size?: 'sm' | 'md';
+  /** Just the mark, without the tile behind it. */
+  plain?: boolean;
 }
 
-export function ProviderIcon({ provider, resolvedTheme, size = 'md' }: ProviderIconProps) {
+export function ProviderIcon({
+  provider,
+  resolvedTheme,
+  size = 'md',
+  plain = false,
+}: ProviderIconProps) {
   const { t } = useTranslation();
   const iconSrc = getAuthFileIcon(provider, resolvedTheme);
   const typeLabel = getTypeLabel(t, provider);
   return (
     <span
-      className={`${styles.wrap} ${size === 'sm' ? styles.small : ''}`.trim()}
+      className={[styles.wrap, size === 'sm' && styles.small, plain && styles.plain]
+        .filter(Boolean)
+        .join(' ')}
       title={typeLabel}
       style={
-        isThemeSurfaceIconProvider(provider)
+        !plain && isThemeSurfaceIconProvider(provider)
           ? { background: getThemeSurfaceIconBackground(resolvedTheme) }
           : undefined
       }

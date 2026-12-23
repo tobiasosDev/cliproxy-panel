@@ -6,8 +6,6 @@
   flex-direction: column;
   gap: 20px;
   width: 100%;
-  padding: 24px;
-  box-sizing: border-box;
 }
 
 .layout {
@@ -33,7 +31,6 @@
 
 @media (max-width: 768px) {
   .page {
-    padding: 16px;
     gap: 16px;
   }
 }

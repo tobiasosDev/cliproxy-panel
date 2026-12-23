@@ -1,0 +1,42 @@
+.details {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+
+  b {
+    font-weight: 620;
+  }
+
+  small {
+    display: block;
+    margin-top: 4px;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+
+  > span {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+.limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 12px;
+
+  &:not(:empty) {
+    margin-top: 12px;
+  }
+}
