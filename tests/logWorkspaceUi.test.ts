@@ -18,9 +18,8 @@ describe('log workspace layout contract', () => {
     expect(styles).not.toContain('resize: vertical');
     expect(styles).not.toMatch(/calc\(100vh\s*-/);
     expect(styles).not.toMatch(/\n\s*(?:height|min-height|max-height):\s*(?:360|420|480)px/);
-    expect(layout).toMatch(/&\.main-content-logs\s*\{\s*flex: 1 1 auto;\s*min-height: 0;/);
     expect(layout).toMatch(
-      /&\.content-logs,\s*&\.content-plugin-resource\s*\{\s*overflow: hidden;/
+      /&\.content-logs\s*\{\s*height: 100dvh;\s*min-height: 0;\s*overflow: hidden;/
     );
   });
 

@@ -21,14 +21,7 @@ import { getQuotaCacheKey } from '@/utils/quota/identity';
 import type { QuotaFileEntry } from '../logic';
 import { QUOTA_ADAPTERS, getQuotaSetter, type QuotaCardState } from '../providers';
 import { enrichQuotaInBackground } from '../quotaEnrichment';
-import { markQuotaObserved } from './useQuotaCache';
 import type { QuotaProviderType } from '../providers/types';
-
-// The overview can contain hundreds of rows. Publish each group of reads as it completes.
-const PER_PROVIDER_BATCH = 6;
-
-/** Reads under way in any page: moving between pages must not start them twice. */
-const inFlight = new Set<string>();
 
 interface BatchFetchResult {
   name: string;
@@ -51,20 +44,16 @@ export function useQuotaBatchLoader() {
       options: { keepExisting?: boolean } = {}
     ): Promise<boolean> => {
       if (loadingRef.current) return false;
-      const cacheGeneration = captureQuotaCacheGeneration();
-      const flightKey = ({ type, file }: QuotaFileEntry) =>
-        [cacheGeneration.cacheGeneration, type, getQuotaCacheKey(file)].join('|');
-      const pending = targets.filter((entry) => !inFlight.has(flightKey(entry)));
-      if (pending.length === 0) return false;
+      if (targets.length === 0) return false;
       const keepExisting = options.keepExisting === true;
       loadingRef.current = true;
       const requestId = ++requestIdRef.current;
+      const cacheGeneration = captureQuotaCacheGeneration();
       setBatchLoading(true);
-      pending.forEach((entry) => inFlight.add(flightKey(entry)));
 
       try {
         const groups = new Map<QuotaProviderType, QuotaFileEntry[]>();
-        pending.forEach((entry) => {
+        targets.forEach((entry) => {
           const group = groups.get(entry.type) ?? [];
           group.push(entry);
           groups.set(entry.type, group);
@@ -87,73 +76,65 @@ export function useQuotaBatchLoader() {
               });
             });
 
-            for (let offset = 0; offset < entries.length; offset += PER_PROVIDER_BATCH) {
-              if (captureQuotaCacheGeneration().cacheGeneration !== cacheGeneration.cacheGeneration)
-                return;
-              const batch = entries.slice(offset, offset + PER_PROVIDER_BATCH);
-              const results = await Promise.all(
-                batch.map(async ({ file }): Promise<BatchFetchResult> => {
-                  const cacheKey = getQuotaCacheKey(file);
-                  try {
-                    const data = await adapter.fetchQuota(file, t);
-                    return { name: file.name, cacheKey, status: 'success', data };
-                  } catch (err: unknown) {
-                    const message = err instanceof Error ? err.message : t('common.unknown_error');
-                    return {
-                      name: file.name,
-                      cacheKey,
-                      status: 'error',
-                      error: message,
-                      errorStatus: getStatusFromError(err),
-                    };
-                  }
-                })
-              );
-
-              if (requestId !== requestIdRef.current) return;
-
-              batch.forEach((entry) => inFlight.delete(flightKey(entry)));
-              const committedStates = new Map<string, QuotaCardState>();
-              setQuota((prev) => {
-                const nextState = { ...prev };
-                results.forEach((result) => {
-                  if (
-                    keepExisting &&
-                    result.status === 'error' &&
-                    prev[result.cacheKey]?.status === 'success'
-                  ) {
-                    return;
-                  }
-                  commitIfQuotaCacheCurrent(
-                    cacheGeneration,
-                    () => {
-                      nextState[result.cacheKey] =
-                        result.status === 'success'
-                          ? adapter.buildSuccessState(result.data)
-                          : adapter.buildErrorState(
-                              result.error || t('common.unknown_error'),
-                              result.errorStatus
-                            );
-                      markQuotaObserved(nextState[result.cacheKey]);
-                      committedStates.set(result.cacheKey, nextState[result.cacheKey]);
-                    },
-                    result.name
-                  );
-                });
-                return nextState;
-              });
-              results.forEach((result, index) => {
-                const state = committedStates.get(result.cacheKey);
-                if (result.status === 'success' && state) {
-                  void enrichQuotaInBackground(adapter, batch[index].file, result.data, state, t);
+            const results = await Promise.all(
+              entries.map(async ({ file }): Promise<BatchFetchResult> => {
+                const cacheKey = getQuotaCacheKey(file);
+                try {
+                  const data = await adapter.fetchQuota(file, t);
+                  return { name: file.name, cacheKey, status: 'success', data };
+                } catch (err: unknown) {
+                  const message = err instanceof Error ? err.message : t('common.unknown_error');
+                  return {
+                    name: file.name,
+                    cacheKey,
+                    status: 'error',
+                    error: message,
+                    errorStatus: getStatusFromError(err),
+                  };
                 }
+              })
+            );
+
+            if (requestId !== requestIdRef.current) return;
+
+            const committedStates = new Map<string, QuotaCardState>();
+            setQuota((prev) => {
+              const nextState = { ...prev };
+              results.forEach((result) => {
+                if (
+                  keepExisting &&
+                  result.status === 'error' &&
+                  prev[result.cacheKey]?.status === 'success'
+                ) {
+                  return;
+                }
+                commitIfQuotaCacheCurrent(
+                  cacheGeneration,
+                  () => {
+                    nextState[result.cacheKey] =
+                      result.status === 'success'
+                        ? adapter.buildSuccessState(result.data)
+                        : adapter.buildErrorState(
+                            result.error || t('common.unknown_error'),
+                            result.errorStatus
+                          );
+                    committedStates.set(result.cacheKey, nextState[result.cacheKey]);
+                  },
+                  result.name
+                );
               });
-            }
+              return nextState;
+            });
+            results.forEach((result, index) => {
+              const state = committedStates.get(result.cacheKey);
+              if (result.status === 'success' && state) {
+                void enrichQuotaInBackground(adapter, entries[index].file, result.data, state, t);
+              }
+            });
           })
         );
         return true;
       } finally {
-        pending.forEach((entry) => inFlight.delete(flightKey(entry)));
         if (requestId === requestIdRef.current) {
           setBatchLoading(false);
           loadingRef.current = false;

@@ -9,6 +9,7 @@ import type { Theme } from '@/types';
 import { STORAGE_KEY_THEME } from '@/utils/constants';
 
 type ResolvedTheme = 'light' | 'dark';
+type AppliedTheme = ResolvedTheme | 'white';
 
 interface ThemeState {
   theme: Theme;
@@ -24,21 +25,36 @@ const getSystemTheme = (): ResolvedTheme => {
   return 'light';
 };
 
-const resolveTheme = (theme: Theme): ResolvedTheme => (theme === 'auto' ? getSystemTheme() : theme);
+const resolveAutoTheme = (): AppliedTheme => {
+  return getSystemTheme() === 'dark' ? 'dark' : 'white';
+};
 
-const applyTheme = (resolved: ResolvedTheme) => {
+const normalizeResolvedTheme = (theme: AppliedTheme): ResolvedTheme => {
+  return theme === 'dark' ? 'dark' : 'light';
+};
+
+const resolveTheme = (theme: Theme): AppliedTheme => {
+  if (theme === 'auto') {
+    return resolveAutoTheme();
+  }
+  if (theme === 'white') {
+    return 'white';
+  }
+  return theme;
+};
+
+const applyTheme = (resolved: AppliedTheme) => {
   if (resolved === 'dark') {
     document.documentElement.setAttribute('data-theme', 'dark');
     return;
   }
 
-  document.documentElement.removeAttribute('data-theme');
-};
+  if (resolved === 'white') {
+    document.documentElement.setAttribute('data-theme', 'white');
+    return;
+  }
 
-/** Earlier versions had a second light theme, stored as `white`. */
-export const migrateStoredTheme = (value: unknown): Theme | null => {
-  if (value === 'white') return 'light';
-  return value === 'light' || value === 'dark' || value === 'auto' ? value : null;
+  document.documentElement.removeAttribute('data-theme');
 };
 
 export const useThemeStore = create<ThemeState>()(
@@ -52,7 +68,7 @@ export const useThemeStore = create<ThemeState>()(
         applyTheme(resolved);
         set({
           theme,
-          resolvedTheme: resolved,
+          resolvedTheme: normalizeResolvedTheme(resolved),
         });
       },
 
@@ -71,9 +87,9 @@ export const useThemeStore = create<ThemeState>()(
         const listener = () => {
           const { theme: currentTheme } = get();
           if (currentTheme === 'auto') {
-            const resolved = getSystemTheme();
+            const resolved = resolveAutoTheme();
             applyTheme(resolved);
-            set({ resolvedTheme: resolved });
+            set({ resolvedTheme: normalizeResolvedTheme(resolved) });
           }
         };
 
@@ -84,12 +100,6 @@ export const useThemeStore = create<ThemeState>()(
     }),
     {
       name: STORAGE_KEY_THEME,
-      merge: (persistedState, currentState) => ({
-        ...currentState,
-        theme:
-          migrateStoredTheme((persistedState as Partial<ThemeState> | undefined)?.theme) ??
-          currentState.theme,
-      }),
     }
   )
 );

@@ -65,10 +65,6 @@ export interface AuthFileItem {
   runtimeOnly?: boolean | string;
   disabled?: boolean;
   unavailable?: boolean;
-  /** Only a new login helps. Absent on older servers. */
-  requiresSignIn?: boolean;
-  /** e.g. `sign_in_required` (still works) or `expired_sign_in_required`. */
-  renewalState?: string;
   status?: string;
   statusMessage?: string;
   lastRefresh?: string | number;
