@@ -16,7 +16,6 @@ import { getStatusFromError } from '@/utils/quota';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import { plainIdentity } from '../privacy';
 import { enrichQuotaInBackground } from '../quotaEnrichment';
-import { markQuotaObserved } from './useQuotaCache';
 import { getQuotaMap, getQuotaSetter, type QuotaAdapter, type QuotaCardState } from '../providers';
 
 const getQuotaState = (adapter: QuotaAdapter, file: AuthFileItem): QuotaCardState | undefined =>
@@ -50,7 +49,6 @@ export function useQuotaActions(disableControls: boolean, revealNames = true) {
         const data = await adapter.fetchQuota(file, t);
         commitIfQuotaCacheCurrent(cacheGeneration, () => {
           const successState = adapter.buildSuccessState(data);
-          markQuotaObserved(successState);
           setQuota((prev) => ({
             ...prev,
             [cacheKey]: successState,
@@ -65,11 +63,9 @@ export function useQuotaActions(disableControls: boolean, revealNames = true) {
         const message = err instanceof Error ? err.message : t('common.unknown_error');
         const status = getStatusFromError(err);
         commitIfQuotaCacheCurrent(cacheGeneration, () => {
-          const errorState = adapter.buildErrorState(message, status);
-          markQuotaObserved(errorState);
           setQuota((prev) => ({
             ...prev,
-            [cacheKey]: errorState,
+            [cacheKey]: adapter.buildErrorState(message, status),
           }));
           showNotification(
             t('auth_files.quota_refresh_failed', {
@@ -107,11 +103,9 @@ export function useQuotaActions(disableControls: boolean, revealNames = true) {
           try {
             const data = await resetQuotaFn(file, t);
             commitIfQuotaCacheCurrent(cacheGeneration, () => {
-              const successState = adapter.buildSuccessState(data);
-              markQuotaObserved(successState);
               setQuota((prev) => ({
                 ...prev,
-                [cacheKey]: successState,
+                [cacheKey]: adapter.buildSuccessState(data),
               }));
               showNotification(
                 t('codex_quota.reset_success', { name: plainIdentity(file.name, revealNames) }),
